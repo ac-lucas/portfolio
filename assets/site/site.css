@@ -1,0 +1,68 @@
+/* Site overrides, loaded after the Webflow export CSS. */
+
+/* Nav, tablet and mobile (<=991px). The outer nav wrapper shares the
+   .navigation-items class with the dropdown menu, so Webflow's white
+   dropdown background was painting the whole bar white behind the white
+   signature logo. Keep the bar transparent over the sky. */
+@media screen and (max-width: 991px) {
+  .navigation > .navigation-items {
+    background-color: transparent;
+  }
+  /* Dropdown menu: white panel, so its links need dark text. */
+  .w-nav-menu .navigation-item,
+  .w-nav-overlay .navigation-item,
+  .w-nav-overlay .navigation-item.w--current {
+    color: #1a1b1f;
+    opacity: 1;
+  }
+}
+
+/* Hero title. A small still of "PRODUCT DESIGNER" shows at once; the
+   2.4 MB sky-writing GIF fades in over it once it has downloaded. */
+.hero-title {
+  position: relative;
+}
+.hero-title img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.hero-title .hero-title-anim {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.hero-title.is-playing .hero-title-anim {
+  opacity: 1;
+}
+.hero-title .hero-title-still {
+  transition: opacity .9s ease;
+}
+.hero-title.is-playing .hero-title-still {
+  opacity: 0;
+}
+
+/* Hero layout below desktop. The original used a fixed -234px margin to
+   pull the cloud text up under "Hey! I'm Amy :)", which only lines up at
+   desktop width: below 992px the two overlapped, and on phones the flex
+   row also stretched the handwriting out of proportion. The GIF's text
+   sits in a band 40-54% down the frame, so pull the GIF up by a share of
+   its own width instead (percentage margins scale with width). */
+@media screen and (max-width: 991px) {
+  .div-block-2 {
+    align-items: flex-start;
+  }
+  .div-block-2 .image {
+    height: auto;
+    padding-top: 0;
+    margin-bottom: 0;
+  }
+  .hero-title {
+    margin-top: -19%;
+  }
+}
+@media screen and (max-width: 767px) {
+  .div-block-2 .image {
+    width: 65%;
+  }
+}
