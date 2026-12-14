@@ -1,0 +1,336 @@
+/* Sky modes: day (the normal site), night, storm, shower.
+   Fixed layers sit behind the page content, on top of the sky photo.
+   Switch with a class on <html>: .mode-night, .mode-storm, .mode-shower. */
+
+/* The sky layers sit behind the page. "page" covers the whole page and
+   scrolls with it (like the day photo); "screen" stays fixed to the window. */
+body {
+  position: relative;
+  /* Keeps the first section's top margin inside the body, so the body (and
+     the sky layers covering it) start at the very top of the page, under
+     the nav. Without it the sky started 125px down. */
+  display: flow-root;
+}
+.sky-fx {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.sky-fx.page {
+  position: absolute;
+}
+.sky-fx > div {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+.sky-fx canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- Night ---------- */
+/* Each tint is its own layer with its color always set, so switching modes
+   only fades opacity, smoothly in both directions. */
+.sky-tint.night {
+  background: linear-gradient(to bottom, rgba(6, 12, 38, .9), rgba(22, 32, 78, .82) 60%, rgba(40, 52, 110, .78));
+}
+.mode-night .sky-tint.night { opacity: 1; }
+.mode-night .sky-stars { opacity: 1; }
+.twinkle {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background:
+    linear-gradient(90deg, transparent 44%, rgba(255,255,255,.95) 50%, transparent 56%),
+    linear-gradient(0deg, transparent 44%, rgba(255,255,255,.95) 50%, transparent 56%);
+  border-radius: 50%;
+  filter: drop-shadow(0 0 3px rgba(210, 225, 255, .9));
+  animation: twinkle 3s ease-in-out infinite;
+}
+.twinkle::after {
+  content: "";
+  position: absolute;
+  inset: 38%;
+  border-radius: 50%;
+  background: #fff;
+}
+/* Shooting star: a thin streak with a bright head, now and then at night */
+.shooting-star {
+  position: absolute;
+  height: 2px;
+  border-radius: 2px;
+  transform-origin: 0 50%;
+  background: linear-gradient(to left, rgba(255, 255, 255, 0), rgba(220, 232, 255, .55) 70%, #ffffff);
+  box-shadow: 0 0 6px rgba(210, 225, 255, .8);
+  pointer-events: none;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: .15; scale: .45; }
+  50%      { opacity: 1;   scale: 1; }
+}
+/* The moon (tonight's real phase), up and to the left, well away from the
+   charm in the nav. It's part of the sky, so it scrolls with the page. */
+.mode-night .sky-moon { opacity: 1; }
+.sky-moon svg {
+  position: absolute;
+  top: 17vh;
+  left: 9vw;
+  width: clamp(52px, 6.5vw, 92px);
+  height: auto;
+  aspect-ratio: 1;
+  overflow: visible;
+  filter: drop-shadow(0 0 16px rgba(244, 240, 220, .4));
+  transform: rotate(-18deg);
+}
+
+/* Moon tooltip: an invisible button over the moon, shown only at night. */
+.moon-hit {
+  position: absolute;
+  z-index: 5;
+  top: 17vh;
+  left: 9vw;
+  width: clamp(52px, 6.5vw, 92px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: help;
+  display: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.mode-night .moon-hit { display: block; }
+.moon-tip {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  transform: translateX(-50%) translateY(-4px);
+  white-space: nowrap;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(12, 18, 46, .85);
+  border: 1px solid rgba(244, 240, 220, .35);
+  color: #f4f0dc;
+  font: 500 13px/1.4 Montserrat, sans-serif;
+  letter-spacing: .02em;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s ease, transform .25s ease;
+}
+.moon-hit:hover .moon-tip,
+.moon-hit:focus-visible .moon-tip,
+.moon-hit.is-open .moon-tip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.moon-hit:focus-visible { outline: 2px solid rgba(244, 240, 220, .7); outline-offset: 4px; }
+
+/* ---------- Storm and shower: dark clouds ---------- */
+.sky-tint.storm,
+.sky-tint.shower {
+  mix-blend-mode: multiply;
+  background: linear-gradient(to bottom, #3f4659, #5a6378 55%, #6f7a8f);
+}
+.sky-tint.shower {
+  background: linear-gradient(to bottom, #6c7891, #8792a8 55%, #9aa5b9);
+}
+.mode-storm .sky-tint.storm,
+.mode-shower .sky-tint.shower { opacity: 1; }
+.mode-storm .sky-clouds { opacity: 1; }
+.mode-shower .sky-clouds { opacity: .55; }
+.sky-clouds,
+.sky-stars {
+  background-repeat: repeat;
+}
+.mode-storm .sky-rain,
+.mode-shower .sky-rain { opacity: 1; }
+
+/* Lightning: a soft flash plus the bolt, together for a split second.
+   At most two pulses, every 7-14 s; none for reduced motion. */
+.sky-flash {
+  background: radial-gradient(ellipse at 40% 0%, rgba(235, 240, 255, .5), rgba(235, 240, 255, .12) 60%, transparent 85%);
+  transition: none;
+}
+.sky-bolt { transition: none; }
+.sky-flash.is-striking,
+.sky-bolt.is-striking {
+  animation: strike .7s ease-out;
+}
+@keyframes strike {
+  0%   { opacity: 0; }
+  6%   { opacity: 1; }
+  18%  { opacity: .15; }
+  28%  { opacity: .9; }
+  100% { opacity: 0; }
+}
+
+/* ---------- Drifting bubbles are a day thing ---------- */
+.bubble-field {
+  transition: opacity 1.2s ease;
+}
+.mode-night .bubble-field,
+.mode-storm .bubble-field,
+.mode-shower .bubble-field {
+  opacity: 0;
+}
+.mode-night .bub,
+.mode-storm .bub,
+.mode-shower .bub {
+  pointer-events: none;
+}
+
+/* When the title letters pop: gold sparks at night, rain drops in a storm */
+.mode-night .drop {
+  background: radial-gradient(circle, #fffdf2 0 30%, #ffe7a3 55%, transparent 100%);
+  box-shadow: 0 0 6px rgba(255, 210, 120, .8);
+}
+.mode-storm .drop,
+.mode-shower .drop {
+  background: radial-gradient(circle at 35% 30%, #f1f4f9 0 30%, rgba(170, 182, 204, .8) 65%, transparent 100%);
+}
+
+/* Text that sits straight on the sky stays readable when it's dark. */
+.mode-night .project-name-link,
+.mode-night .paragraph-light,
+.mode-night .footer-wrap,
+.mode-night .footer-wrap a,
+.mode-storm .project-name-link,
+.mode-storm .paragraph-light,
+.mode-storm .footer-wrap,
+.mode-storm .footer-wrap a {
+  color: #eef2ff;
+  transition: color 1.6s ease;
+}
+
+/* ---------- Phrase-change effects (see bubbles.js) ---------- */
+/* Sparkler sparks: short gold streaks with a white-hot head */
+.spark {
+  position: absolute;
+  width: 2px;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 3;
+}
+.spark.sparkler {
+  background: linear-gradient(to top, #fffdf2, #ffd36b 45%, rgba(255, 150, 60, 0));
+  box-shadow: 0 0 4px rgba(255, 205, 110, .9);
+}
+.spark-flash {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 3;
+  background: radial-gradient(circle, rgba(255, 250, 225, .95) 0 12%, rgba(255, 210, 120, .45) 35%, rgba(255, 170, 80, 0) 70%);
+}
+/* The menu icon is white over the sky (the dark one fought with the charm). */
+.menu-icon {
+  filter: brightness(0) invert(1);
+}
+
+/* ---------- The charm ---------- */
+/* Hangs on a chain from the top edge of the screen. The chain is drawn
+   upward from the charm, past the top of the nav. */
+.sky-charm {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  margin-right: 20px;
+  align-self: flex-start;
+}
+.charm-hang {
+  position: absolute;
+  left: 50%;
+  top: -60px;             /* chain reaches up past the top of the screen */
+  width: 34px;
+  height: 94px;
+  margin-left: -17px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transform-origin: 50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  -webkit-tap-highlight-color: transparent;
+  /* A thin dark edge plus a soft shadow keeps the silver visible on a pale
+     sky as well as a dark one. */
+  filter: drop-shadow(0 0 .6px rgba(30, 38, 62, .9)) drop-shadow(0 2px 3px rgba(10, 16, 36, .35));
+}
+.charm-hang:focus-visible {
+  outline: none;
+}
+.charm-hang:focus-visible .charm-coin {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+  border-radius: 50%;
+}
+.charm-chain {
+  width: 8px;
+  height: 64px;
+  flex: none;
+  margin-bottom: -4px;
+}
+/* The two-sided charm: sun on the front, moon on the back. */
+.charm-coin {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  transform-style: preserve-3d;
+  transition: transform .9s cubic-bezier(.3, 1.35, .5, 1);
+}
+.charm-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.charm-face.back {
+  transform: rotateY(180deg);
+}
+.sky-charm.is-night .charm-coin {
+  transform: rotateY(180deg);
+}
+/* Flipping it makes it jangle on its chain. */
+.charm-hang.is-jangling {
+  animation: jangle 1.5s cubic-bezier(.3, .1, .3, 1);
+}
+@keyframes jangle {
+  0%   { rotate: 0deg; }
+  12%  { rotate: -16deg; }
+  28%  { rotate: 12deg; }
+  44%  { rotate: -8deg; }
+  60%  { rotate: 5deg; }
+  76%  { rotate: -2.5deg; }
+  90%  { rotate: 1deg; }
+  100% { rotate: 0deg; }
+}
+.charm-hang:hover:not(.is-jangling) {
+  animation: sway 2.2s ease-in-out infinite;
+}
+@keyframes sway {
+  0%, 100% { rotate: -3deg; }
+  50%      { rotate: 3deg; }
+}
+@media screen and (max-width: 991px) {
+  .sky-charm { margin-right: 24px; }
+  .charm-hang { top: -50px; height: 84px; }
+  .charm-chain { height: 54px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .twinkle { animation: none; }
+  .moon-tip { transition: none; }
+  .twinkle { opacity: .7; scale: .8; }
+  .sky-flash.is-striking, .sky-bolt.is-striking, .charm-hang.is-jangling,
+  .charm-hang:hover:not(.is-jangling) { animation: none; }
+  .charm-coin { transition: none; }
+  .bubble-field, .sky-fx > div { transition: none; }
+}

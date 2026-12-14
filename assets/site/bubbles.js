@@ -37,12 +37,87 @@
   defsSvg.style.position = 'absolute';
   document.body.appendChild(defsSvg);
 
+  // The letters change style with the sky (sky modes add a class to <html>).
+  var rootEl = document.documentElement;
+  function skyStyle() {
+    if (rootEl.classList.contains('mode-night')) return 'night';
+    if (rootEl.classList.contains('mode-storm') || rootEl.classList.contains('mode-shower')) return 'clouds';
+    return 'day';
+  }
+  var filterStyle = '';
+
+  // Night: light writing. The letter is drawn as a white line (an SVG
+  // stroke, so it can be traced on), and this filter makes it glow like a
+  // sparkler in a long-exposure photo.
+  function nightFilter(F) {
+    function r(v) { return (v * F).toFixed(2); }
+    return '<defs><filter id="bubble-f" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB">' +
+      '<feGaussianBlur in="SourceAlpha" stdDeviation="' + r(.006) + '" result="line"/>' +
+      '<feFlood flood-color="#fffdf2"/><feComposite in2="line" operator="in" result="core"/>' +
+      '<feGaussianBlur in="SourceAlpha" stdDeviation="' + r(.035) + '" result="g1"/>' +
+      '<feFlood flood-color="#ffe7a3" flood-opacity=".95"/><feComposite in2="g1" operator="in" result="glow1"/>' +
+      '<feGaussianBlur in="SourceAlpha" stdDeviation="' + r(.11) + '" result="g2"/>' +
+      '<feFlood flood-color="#ffb35c" flood-opacity=".55"/><feComposite in2="g2" operator="in" result="glow2"/>' +
+      '<feMerge><feMergeNode in="glow2"/><feMergeNode in="glow1"/><feMergeNode in="glow1"/><feMergeNode in="core"/></feMerge>' +
+    '</filter></defs>';
+  }
+
+  // Storm, clouds: readable letters that look like storm clouds. Dark grey
+  // bodies with softly feathered edges, silvery lit tops and near-black
+  // undersides. No glow.
+  function cloudFilter(F) {
+    function r(v) { return (v * F).toFixed(2); }
+    var f1 = (2.6 / F).toFixed(4), f2 = (4.2 / F).toFixed(4);
+    return '<defs><filter id="bubble-f" x="-35%" y="-35%" width="170%" height="170%" color-interpolation-filters="sRGB">' +
+      // a lumpy outline, then feathered so the edge fades out softly
+      '<feTurbulence type="fractalNoise" baseFrequency="' + f1 + '" numOctaves="3" seed="4" result="noiseA"/>' +
+      '<feDisplacementMap in="SourceAlpha" in2="noiseA" scale="' + r(.115) + '" xChannelSelector="R" yChannelSelector="G" result="rough"/>' +
+      '<feMorphology in="rough" operator="dilate" radius="' + r(.012) + '" result="fat"/>' +
+      '<feGaussianBlur in="fat" stdDeviation="' + r(.014) + '" result="cloud"/>' +
+      // soft outer haze, like vapour around the edge
+      '<feGaussianBlur in="fat" stdDeviation="' + r(.06) + '" result="haze0"/>' +
+      '<feFlood flood-color="#9aa3b4" flood-opacity=".22"/><feComposite in2="haze0" operator="in" result="haze"/>' +
+      // body
+      '<feFlood flood-color="#7f899c"/><feComposite in2="cloud" operator="in" result="body"/>' +
+      // gentle shading: big, faint patches
+      '<feTurbulence type="fractalNoise" baseFrequency="' + f2 + '" numOctaves="3" seed="9" result="noiseB"/>' +
+      '<feColorMatrix in="noiseB" type="matrix" values="0 0 0 0 .3  0 0 0 0 .34  0 0 0 0 .42  0 0 0 -1.2 .66" result="shade0"/>' +
+      '<feComposite in="shade0" in2="cloud" operator="in" result="shade"/>' +
+      '<feColorMatrix in="noiseB" type="matrix" values="0 0 0 0 .86  0 0 0 0 .89  0 0 0 0 .94  0 0 0 1.2 -.62" result="lit0"/>' +
+      '<feComposite in="lit0" in2="cloud" operator="in" result="lit"/>' +
+      // bright tops, greyer undersides
+      '<feOffset in="cloud" dx="0" dy="' + r(.08) + '" result="cDown"/>' +
+      '<feComposite in="cloud" in2="cDown" operator="out" result="top0"/>' +
+      '<feGaussianBlur in="top0" stdDeviation="' + r(.04) + '" result="top1"/>' +
+      '<feFlood flood-color="#e3e8f0" flood-opacity=".95"/><feComposite in2="top1" operator="in" result="top2"/>' +
+      '<feComposite in="top2" in2="cloud" operator="in" result="tops"/>' +
+      '<feOffset in="cloud" dx="0" dy="' + r(-.09) + '" result="cUp"/>' +
+      '<feComposite in="cloud" in2="cUp" operator="out" result="bot0"/>' +
+      '<feGaussianBlur in="bot0" stdDeviation="' + r(.05) + '" result="bot1"/>' +
+      '<feFlood flood-color="#2f3545" flood-opacity=".85"/><feComposite in2="bot1" operator="in" result="bot2"/>' +
+      '<feComposite in="bot2" in2="cloud" operator="in" result="bottoms"/>' +
+      // faint shadow underneath for contrast on the grey sky
+      '<feGaussianBlur in="cloud" stdDeviation="' + r(.07) + '" result="sh0"/>' +
+      '<feOffset in="sh0" dx="0" dy="' + r(.06) + '" result="sh1"/>' +
+      '<feFlood flood-color="#141926" flood-opacity=".4"/><feComposite in2="sh1" operator="in" result="shadow"/>' +
+      '<feMerge result="whole"><feMergeNode in="shadow"/><feMergeNode in="haze"/><feMergeNode in="body"/><feMergeNode in="shade"/><feMergeNode in="lit"/><feMergeNode in="bottoms"/><feMergeNode in="tops"/></feMerge>' +
+      // thin, wispy patches are partly see-through; dense ones stay solid
+      '<feTurbulence type="fractalNoise" baseFrequency="' + (3.2 / F).toFixed(4) + '" numOctaves="3" seed="21" result="noiseC"/>' +
+      '<feColorMatrix in="noiseC" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 2.4 -.12" result="density"/>' +
+      '<feComposite in="whole" in2="density" operator="in"/>' +
+    '</filter></defs>';
+  }
+
   function setFilter(F) {
-    if (Math.abs(F - filterFs) < 1) return;
+    var st = skyStyle();
+    if (Math.abs(F - filterFs) < 1 && st === filterStyle) return;
     filterFs = F;
+    filterStyle = st;
+    if (st === 'night') { defsSvg.innerHTML = nightFilter(F); return; }
+    if (st === 'clouds') { defsSvg.innerHTML = cloudFilter(F); return; }
     function r(v) { return (v * F).toFixed(2); }
     defsSvg.innerHTML =
-      '<defs><filter id="bubble-f" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">' +
+      '<defs><filter id="bubble-f" x="-12%" y="-10%" width="124%" height="120%" color-interpolation-filters="sRGB">' +
         // Height map for the 3D gloss
         '<feGaussianBlur in="SourceAlpha" stdDeviation="' + r(.05) + '" result="blur"/>' +
         '<feSpecularLighting in="blur" surfaceScale="' + r(.08) + '" specularConstant="1.15" specularExponent="24" lighting-color="#ffffff" result="spec">' +
@@ -125,14 +200,31 @@
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('width', w.toFixed(1));
     svg.setAttribute('height', h.toFixed(1));
-    svg.setAttribute('viewBox', '0 0 ' + w.toFixed(1) + ' ' + h.toFixed(1));
+    // Each letter's drawing starts at a random spot, so textures (which
+    // follow drawing coordinates) come out different on every letter.
+    // (Cloud letters only: the day bubble's shine places its light in these
+    // same coordinates, so it has to stay at the origin.)
+    var cloudy = skyStyle() === 'clouds';
+    var ox = cloudy ? Math.round(Math.random() * 600) : 0, oy = cloudy ? Math.round(Math.random() * 600) : 0;
+    svg.setAttribute('viewBox', ox + ' ' + oy + ' ' + w.toFixed(1) + ' ' + h.toFixed(1));
     var t = document.createElementNS(NS, 'text');
-    t.setAttribute('x', '0');
-    t.setAttribute('y', (size * 0.93).toFixed(1));
+    t.setAttribute('x', String(ox));
+    t.setAttribute('y', (oy + size * 0.93).toFixed(1));
     t.setAttribute('font-size', size);
     t.setAttribute('font-family', f.family.replace(/"/g, '') + ', Montserrat, sans-serif');
     t.setAttribute('font-weight', f.weight);
     t.setAttribute('filter', 'url(#bubble-f)');
+    if (skyStyle() === 'night') {
+      // A white line along the letter's outline, traced on by CSS.
+      var L = Math.round(size * 9);
+      t.setAttribute('fill', 'none');
+      t.setAttribute('stroke', '#ffffff');
+      t.setAttribute('stroke-width', (size * 0.05).toFixed(2));
+      t.setAttribute('stroke-linejoin', 'round');
+      t.setAttribute('stroke-linecap', 'round');
+      t.style.strokeDasharray = L + ' ' + L;
+      t.style.setProperty('--L', L);
+    }
     t.textContent = ch;
     svg.appendChild(t);
     span.appendChild(svg);
@@ -144,13 +236,44 @@
     fs = chooseSize(text);
     setFilter(fs);
     word.innerHTML = '';
-    word.classList.remove('is-in');
+    word.classList.remove('is-in', 'is-prep');
     word.classList.toggle('is-first', i === 0);
-    Array.from(text).forEach(function (ch, k) { word.appendChild(makeLetter(ch, fs, k)); });
+    Array.from(text).forEach(function (ch, k) {
+      var span = makeLetter(ch, fs, k);
+      span.addEventListener('animationend', function (e) {
+        if (e.animationName === 'ch-cloud-in') settle(span);
+      });
+      word.appendChild(span);
+    });
+    word.classList.remove('is-prep');
     if (animateIn) {
-      void word.offsetWidth;
-      word.classList.add('is-in');
+      if (skyStyle() !== 'clouds') {
+        void word.offsetWidth;
+        word.classList.add('is-in');
+      } else {
+        // Let the browser draw each letter at full size (hidden) first,
+        // then start the intro from that snapshot. See bubbles.css.
+        word.classList.add('is-prep');
+        var built = word.firstChild;
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            if (word.firstChild === built) word.classList.add('is-in');
+          });
+        });
+      }
     }
+  }
+
+  // Storm letters: when the entrance ends, swap for a fresh copy that's
+  // drawn normally, with no saved snapshot attached.
+  function settle(span) {
+    if (!span.parentNode) return;
+    // Never swap while the word is being popped or blown away: the effect
+    // would run on the old copy and leave the fresh one sitting there.
+    if (popping) { span.classList.add('is-settled'); return; }
+    var fresh = span.cloneNode(true);
+    fresh.classList.add('is-settled');
+    span.parentNode.replaceChild(fresh, span);
   }
 
   // Pop effect: droplets spray, then fall. Single bubbles (strength 1) also
@@ -196,17 +319,76 @@
     }
   }
 
-  // A real pop: a split-second swell, then the film is simply gone.
+  // ---- Phrase-change transitions, one per sky ----
+  function fxEl(cls, host, x, y) {
+    var e = document.createElement('i');
+    e.className = cls;
+    e.style.left = x + 'px';
+    e.style.top = y + 'px';
+    host.appendChild(e);
+    return e;
+  }
+  function centerIn(rect, host) {
+    var hr = host.getBoundingClientRect();
+    return [rect.left + rect.width / 2 - hr.left, rect.top + rect.height / 2 - hr.top, Math.max(rect.width, rect.height)];
+  }
+  // Streaky sparks flung out from a point; they arc and fall (sparkler), or
+  // fly fast and straight (electric).
+  function sparkBurst(rect, kind) {
+    var c = centerIn(rect, stage), cx = c[0], cy = c[1], size = c[2];
+    var flash = fxEl(kind === 'electric' ? 'elec-ring' : 'spark-flash', stage, cx, cy);
+    flash.style.width = flash.style.height = (size * (kind === 'electric' ? 1 : 1.3)).toFixed(0) + 'px';
+    flash.animate([
+      { transform: 'translate(-50%,-50%) scale(.5)', opacity: 1 },
+      { transform: 'translate(-50%,-50%) scale(' + (kind === 'electric' ? 1.9 : 1.4) + ')', opacity: 0 }
+    ], { duration: kind === 'electric' ? 380 : 300, easing: 'ease-out' }).onfinish = function () { flash.remove(); };
+
+    var n = small.matches ? (kind === 'electric' ? 7 : 10) : (kind === 'electric' ? 11 : 17);
+    for (var j = 0; j < n; j++) {
+      var sp = fxEl('spark ' + kind, stage, cx, cy);
+      var len = kind === 'electric' ? 8 + Math.random() * 10 : 6 + Math.random() * 12;
+      sp.style.height = len.toFixed(0) + 'px';
+      var a = Math.random() * Math.PI * 2;
+      var dist = size * (kind === 'electric' ? 0.8 + Math.random() * 0.9 : 0.6 + Math.random() * 1.1);
+      var dx = Math.cos(a) * dist, dy = Math.sin(a) * dist;
+      var deg = (a * 180 / Math.PI + 90).toFixed(1);
+      var fall = kind === 'electric' ? 0 : 30 + Math.random() * 50;
+      var frames = [
+        { transform: 'translate(-50%,-50%) translate(0,0) rotate(' + deg + 'deg) scaleY(.4)', opacity: 1 },
+        { transform: 'translate(-50%,-50%) translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) rotate(' + deg + 'deg) scaleY(1)', opacity: 1, offset: kind === 'electric' ? 0.7 : 0.45 },
+        { transform: 'translate(-50%,-50%) translate(' + (dx * 1.2).toFixed(1) + 'px,' + (dy + fall).toFixed(1) + 'px) rotate(' + (kind === 'electric' ? deg : 180) + 'deg) scaleY(.3)', opacity: 0 }
+      ];
+      sp.animate(frames, {
+        duration: kind === 'electric' ? 260 + Math.random() * 160 : 520 + Math.random() * 420,
+        easing: kind === 'electric' ? 'cubic-bezier(.1,.9,.3,1)' : 'cubic-bezier(.2,.7,.4,1)',
+        delay: Math.random() * (kind === 'electric' ? 40 : 90)
+      }).onfinish = (function (el) { return function () { el.remove(); }; })(sp);
+    }
+  }
   function popLetter(span, delay) {
+    var st = skyStyle();
     return new Promise(function (resolve) {
       setTimeout(function () {
         if (span.classList.contains('sp')) { resolve(); return; }
-        span.animate([{ scale: '1' }, { scale: '1.09' }], { duration: 70, easing: 'ease-out', fill: 'forwards' })
-          .onfinish = function () {
-            popEffect(span.getBoundingClientRect(), stage, 0.6);
-            span.style.visibility = 'hidden';
-            resolve();
-          };
+        var done = function () { span.style.visibility = 'hidden'; resolve(); };
+        if (st === 'night') {
+          // Sparkler: the letter flares up, then bursts into streaky sparks.
+          span.animate([{ scale: '1', filter: 'brightness(1)' }, { scale: '1.14', filter: 'brightness(2.4)' }],
+            { duration: 140, easing: 'ease-in', fill: 'forwards' })
+            .onfinish = function () { sparkBurst(span.getBoundingClientRect(), 'sparkler'); done(); };
+        } else if (st === 'clouds') {
+          // Blown away: the letter is pushed off sideways and thins out.
+          var push = 120 + Math.random() * 90;
+          span.animate([
+            { transform: 'translate(0,0) scale(1,1)', opacity: 1 },
+            { transform: 'translate(' + (push * 0.3).toFixed(0) + 'px,-4px) scale(1.12,.9)', opacity: 0.8, offset: 0.35 },
+            { transform: 'translate(' + push.toFixed(0) + 'px,-12px) scale(1.5,.55)', opacity: 0 }
+          ], { duration: 760, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'forwards' }).onfinish = done;
+        } else {
+          // Day: a real pop. A split-second swell, then the film is gone.
+          span.animate([{ scale: '1' }, { scale: '1.09' }], { duration: 70, easing: 'ease-out', fill: 'forwards' })
+            .onfinish = function () { popEffect(span.getBoundingClientRect(), stage, 0.6); done(); };
+        }
       }, delay);
     });
   }
@@ -215,21 +397,32 @@
     if (popping || reduce.matches) return;
     popping = true;
     clearTimeout(timer);
+    var st = skyStyle();
     var spans = Array.from(word.querySelectorAll('.ch'));
-    Promise.all(spans.map(function (s) { return popLetter(s, Math.random() * 160); }))
-      .then(function () {
+    Promise.all(spans.map(function (s, k) {
+      // Clouds go in one gust (small random lag), not a left-to-right chain.
+      var delay = Math.random() * (st === 'night' ? 260 : st === 'clouds' ? 140 : 160);
+      return popLetter(s, delay);
+    })).then(function () {
         setTimeout(function () {
           popping = false;
           i = (i + 1) % phrases.length;
           build(phrases[i], true);
           schedule();
-        }, 180);
+        }, st === 'day' ? 180 : 420);
       });
+  }
+
+  function introTime() {
+    var n = word.querySelectorAll('.ch').length, st = skyStyle();
+    if (st === 'night') return n * (i === 0 ? 60 : 110) + 1200;
+    if (st === 'clouds') return n * 60 + 1100;
+    return n * (i === 0 ? 18 : 45) + 700;
   }
 
   function schedule() {
     clearTimeout(timer);
-    if (running()) timer = setTimeout(popWord, HOLD);
+    if (running()) timer = setTimeout(popWord, HOLD + introTime());
   }
 
   // Drifting bubbles
@@ -237,6 +430,7 @@
 
   function spawnBubble() {
     if (!running() || !field) return;
+    if (skyStyle() !== 'day') return;      // drifting bubbles are a day thing
     if (field.querySelectorAll('.bub:not(.is-popped)').length >= maxBubbles()) return;
     var b = document.createElement('div');
     b.className = 'bub';
@@ -309,6 +503,22 @@
     build(phrases[0], true);
     setRunning();
   }
+
+  // When the sky mode changes, redraw the current phrase in the new style.
+  // When the sky mode changes, fade the current phrase out and bring it
+  // back in the new style with that style's intro.
+  var restyling = false;
+  new MutationObserver(function () {
+    if (skyStyle() === filterStyle || popping || restyling) return;
+    restyling = true;
+    word.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, easing: 'ease-in', fill: 'forwards' })
+      .onfinish = function () {
+        build(phrases[i], true);
+        word.getAnimations().forEach(function (a) { a.cancel(); });
+        restyling = false;
+        schedule();
+      };
+  }).observe(rootEl, { attributes: true, attributeFilter: ['class'] });
 
   // Start right away; once the web font arrives, re-lay out the current
   // phrase (letter widths depend on the font) without replaying the intro.
