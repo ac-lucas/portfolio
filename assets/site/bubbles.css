@@ -1,0 +1,153 @@
+/* Bubble hero. Rotating phrases in soap-bubble letters that
+   inflate, then hold still, and pop; soap bubbles drift up through the sky and pop
+   when clicked or tapped. Letters are drawn by an SVG filter in
+   bubbles.js; only transforms and opacity animate, so it stays smooth on
+   phones. */
+
+/* Sniglet, self-hosted (SIL Open Font License) */
+@font-face {
+  font-family: "Sniglet";
+  font-weight: 800;
+  font-display: swap;
+  src: url("fonts/sniglet-800-latin.woff2") format("woff2");
+}
+
+:root {
+  --bubble-font: "Sniglet";
+  --bubble-weight: 800;
+  --bubble-case: uppercase;
+}
+
+/* The new phrase is compact (the GIF was mostly empty space), so the
+   handwriting no longer needs the negative margin that overlapped them. */
+.div-block-2 .image {
+  margin-bottom: 0;
+}
+
+.section-2 {
+  position: relative;
+}
+.section-2 .container-2 {
+  position: relative;
+  z-index: 1;
+  /* Click-through, so bubbles drifting behind "Hey! I'm Amy" and the
+     phrase can still be popped; only the letters themselves catch clicks. */
+  pointer-events: none;
+}
+.bubble-word .ch {
+  pointer-events: auto;
+}
+
+/* Phrase */
+.bubble-hero {
+  position: relative;
+  margin-top: 14px;
+  min-height: 1.3em;
+  font-size: clamp(40px, 7.4vw, 90px);
+  text-align: center;
+}
+.bubble-word {
+  display: inline-flex;
+  align-items: flex-end;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Letters hold still once they're in. */
+.bubble-word .ch {
+  display: inline-block;
+  line-height: 0;
+}
+.bubble-word .ch svg {
+  overflow: visible;
+  display: block;
+}
+/* Inflate in, letter by letter: grows from a small bubble with a jiggle.
+   The animation runs on the letter's own SVG drawing, not on the box
+   around it, so the browser redraws the letter sharp at every size instead
+   of stretching a saved snapshot (which looked blurry until it finished). */
+.bubble-word .ch svg text {
+  transform-box: fill-box;
+  transform-origin: 50% 55%;
+}
+.bubble-word.is-in .ch svg text {
+  animation: ch-inflate .7s cubic-bezier(.25, 1.5, .45, 1) both;
+  animation-delay: calc(var(--k) * var(--stagger, 45ms));
+}
+.bubble-word.is-first .ch {
+  --stagger: 18ms;
+}
+
+@keyframes ch-inflate {
+  0%   { scale: .15 .15; opacity: 0; }
+  45%  { scale: 1.12 .92; opacity: 1; }
+  65%  { scale: .94 1.06; }
+  82%  { scale: 1.03 .98; }
+  100% { scale: 1 1;     opacity: 1; }
+}
+/* Drifting soap bubbles */
+.bubble-field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.bub {
+  position: absolute;
+  bottom: 0;
+  border-radius: 50%;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255,255,255,.95) 0 6%, rgba(255,255,255,0) 15%),
+    radial-gradient(circle at 50% 50%,
+      rgba(255,255,255,0) 56%, rgba(255,214,245,.30) 68%,
+      rgba(191,227,255,.50) 82%, rgba(255,255,255,.85) 100%);
+  box-shadow: inset 0 0 6px rgba(255,255,255,.45);
+}
+.bub.is-popped {
+  pointer-events: none;
+}
+
+/* Pop: a ring that flashes outward, and droplets */
+.pop-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .8);
+  box-shadow: 0 0 6px rgba(255, 214, 245, .6);
+  pointer-events: none;
+  z-index: 2;
+}
+.drop {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 0 35%, rgba(200, 225, 255, .6) 70%, rgba(255,255,255,0) 100%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Paused when scrolled away or the tab is hidden */
+.bubble-paused .bubble-word .ch svg text {
+  animation-play-state: paused !important;
+}
+
+/* Reduced motion: the JS shows one still phrase and no bubbles. */
+@media (prefers-reduced-motion: reduce) {
+  .bubble-word .ch svg text {
+    animation: none !important;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
